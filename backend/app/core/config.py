@@ -55,7 +55,13 @@ class Settings(BaseSettings):
     port: int = 8000
 
     # Security
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    #: Both spellings of the dev server are allowed by default.
+    #: "localhost:3000" and "127.0.0.1:3000" are DIFFERENT origins to a browser,
+    #: and people type whichever they happen to have in their history - listing
+    #: only one produces a CORS failure that looks like the backend is down.
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
+    )
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
 
     #: Signs login tokens. The default below is a development convenience only;
