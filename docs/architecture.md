@@ -13,67 +13,79 @@ to audit how it got there.
 So the system is split down that line, and the split is visible in the folder
 structure.
 
-## Target system diagram
+## System diagram
 
-Boxes marked ✅ exist today. Everything else is planned.
+Everything below is built.
 
 ```
-                            ┌───────────────┐
-                            │     User      │
-                            │ (Sales, Costing,
-                            │  Management)  │
-                            └───────┬───────┘
-                                    │ HTTPS
-                            ┌───────▼───────┐
-                            │ Next.js       │   planned
-                            │ frontend      │
-                            └───────┬───────┘
-                                    │ REST /api/v1
-                            ┌───────▼───────┐
-                            │ FastAPI       │ ✅
-                            │ API layer     │   thin: translate only
-                            └───────┬───────┘
-                                    │
-              ┌─────────────────────┼─────────────────────┐
-              │                     │                     │
-    ┌─────────▼─────────┐ ┌─────────▼─────────┐ ┌─────────▼─────────┐
-    │ RFQ processing    │ │ DETERMINISTIC     │ │ Knowledge         │
-    │ service   planned │ │ ENGINES           │ │ retrieval (RAG)   │
-    │                   │ │                   │ │          planned  │
-    │  ┌─────────────┐  │ │  Weight      ✅   │ │  cites sources,   │
-    │  │ AI extract  │  │ │  Pricing     ✅   │ │  refuses to       │
-    │  │   planned   │  │ │  Costing     ✅   │ │  invent policy    │
-    │  └──────┬──────┘  │ │  Feasibility      │ └───────────────────┘
-    │         │         │ │          planned  │
-    │  ┌──────▼──────┐  │ └─────────┬─────────┘
-    │  │ Validation  │  │           │
-    │  │ + confidence│  │           │
-    │  └──────┬──────┘  │           │
-    │         │         │           │
-    │  ┌──────▼──────┐  │           │
-    │  │ HUMAN       │  │           │
-    │  │ REVIEW      │  │           │
-    │  │  (mandatory)│  │           │
-    │  └──────┬──────┘  │           │
-    └─────────┼─────────┘           │
-              └──────────┬──────────┘
-                         │
-                ┌────────▼────────┐        ┌──────────────────┐
-                │ PostgreSQL      │        │ Document storage │
-                │ (SQLite in dev) │        │ local → S3/      │
-                │      planned    │        │ Supabase planned │
-                └────────┬────────┘        └──────────────────┘
-                         │
-      ┌──────────────────┼──────────────────┐
-      │                  │                  │
-┌─────▼──────┐  ┌────────▼───────┐  ┌───────▼────────┐
-│ Quotation  │  │ Production job │  │ Analytics /    │
-│ PDF        │  │ card           │  │ dashboard      │
-│   planned  │  │      planned   │  │      planned   │
-└────────────┘  └────────────────┘  └────────────────┘
+                        ┌─────────────────────────┐
+                        │          User           │
+                        │  Sales · Costing        │
+                        │  Management · Production│
+                        └────────────┬────────────┘
+                                     │ HTTPS
+                        ┌────────────▼────────────┐
+                        │   Next.js frontend      │
+                        │   16 routes, 6 roles    │
+                        └────────────┬────────────┘
+                                     │ REST /api/v1  (JWT bearer)
+                        ┌────────────▼────────────┐
+                        │   FastAPI API layer     │
+                        │   48 endpoints          │  thin: translate only
+                        └────────────┬────────────┘
+                                     │
+        ┌────────────────────────────┼────────────────────────────┐
+        │                            │                            │
+┌───────▼────────┐        ┌──────────▼──────────┐      ┌──────────▼─────────┐
+│ RFQ processing │        │ DETERMINISTIC       │      │ Knowledge          │
+│ service        │        │ ENGINES             │      │ retrieval          │
+│                │        │  (no AI, ever)      │      │  BM25 + citations  │
+│ ┌────────────┐ │        │                     │      │  refuses when not  │
+│ │ AI extract │ │        │  Weights            │      │  covered           │
+│ │ mock│live  │ │        │  Pricing            │      └────────────────────┘
+│ └─────┬──────┘ │        │  Costing            │
+│       │        │        │  Feasibility        │
+│ ┌─────▼──────┐ │        │  Approval policy    │
+│ │Normalise + │ │        │  Inventory          │
+│ │ confidence │ │        └──────────┬──────────┘
+│ └─────┬──────┘ │                   │
+│       │        │                   │
+│ ┌─────▼──────┐ │                   │
+│ │   HUMAN    │ │                   │
+│ │   REVIEW   │ │                   │
+│ │ (mandatory)│ │                   │
+│ └─────┬──────┘ │                   │
+└───────┼────────┘                   │
+        └───────────┬────────────────┘
+                    │
+         ┌──────────▼──────────┐      ┌──────────────────────┐
+         │ PostgreSQL (prod)   │      │ Document storage     │
+         │ SQLite (dev)        │      │ validated uploads,   │
+         │ 18 tables, Alembic  │      │ outside the repo     │
+         └──────────┬──────────┘      └──────────────────────┘
+                    │
+   ┌────────────────┼────────────────┬──────────────────┐
+   │                │                │                  │
+┌──▼───────┐ ┌──────▼──────┐ ┌───────▼──────┐ ┌─────────▼────────┐
+│Quotation │ │ Production  │ │  Dashboard   │ │ Evaluation       │
+│   PDF    │ │  job card   │ │  & search    │ │ harness          │
+└──────────┘ └─────────────┘ └──────────────┘ └──────────────────┘
 
-Cross-cutting (planned): audit log on every state change; role-based access.
+Cross-cutting: append-only audit log on every state change;
+               role-based access on every mutating endpoint.
 ```
+
+## The two hard boundaries
+
+**1. The AI never crosses into commerce.** `app/domain/` — where every price is
+computed — imports nothing from `app/services/ai/`. That is not a convention,
+it is a fact you can check with `grep`. The AI layer produces a proposed
+specification; a human confirms it; only then do the engines see it.
+
+**2. Nothing approves itself.** The path from "costed" to "approved" runs
+through an endpoint gated on the management role, and writes the approver's name
+and the timestamp. There is no code path that sets a quotation to approved
+without a person.
 
 ## Layering, and why
 
@@ -134,8 +146,31 @@ marked boundary.
 No Kubernetes, no Kafka, no microservices. One FastAPI application with clean
 internal module boundaries.
 
-A bright bar plant produces on the order of tens of enquiries a day, not
-millions of requests a second. Distributed infrastructure at this scale adds
-deployment complexity and failure modes while solving no problem that exists.
-The module boundaries above are what would make a future split possible if load
-ever justified it.
+A bright bar plant produces on the order of tens of enquiries a day, not millions
+of requests a second. Distributed infrastructure at this scale adds deployment
+complexity and failure modes while solving no problem that exists. The module
+boundaries above are what would make a future split possible if load ever
+justified it.
+
+The same reasoning produced the decision **not** to use a vector database for the
+knowledge base. With tens of company documents, BM25 keyword scoring finds the
+right passage every time, runs in microseconds, costs nothing per query, and can
+explain why a passage matched. An embedding index would add a service to operate
+and a model to pay for in exchange for nothing measurable at this scale.
+`app/domain/retrieval.py` names the single place that would change if the corpus
+grew into the thousands.
+
+## Where the rules live, and why that matters most
+
+The feasibility engine contains **no limits of its own**. Minimum and maximum bar
+sizes, achievable tolerances, available processes and lead times are rows in
+`process_capabilities`, loaded and passed in.
+
+This is the decision that determines whether the system is usable by a factory
+or only by its developer. When Raise Industries supplies real limits, an
+administrator types them into a screen and the engine starts giving real
+answers — no code change, no deployment, no developer.
+
+The same applies to material rates, approval thresholds and company letterhead
+details. Every one of them is configuration, and every one is currently marked
+`is_demo_data` so that no placeholder can be mistaken for a verified figure.

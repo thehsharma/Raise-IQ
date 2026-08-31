@@ -17,36 +17,58 @@ defend.
 
 ## Bullets that are true today
 
-These describe work that exists in the repository and can be demonstrated.
+These describe work in the repository that can be demonstrated on request.
 
-✅ **Built a deterministic costing engine for a manufacturing quotation system,
-using Python `Decimal` arithmetic to guarantee that every printed subtotal
-reconciles exactly to the invoice total.**
+✅ **Built an AI-assisted RFQ-to-quotation system for bright bar manufacturing,
+covering the full workflow from unstructured enquiry intake through extraction,
+human review, manufacturing feasibility, costing, management approval, quotation
+PDF, order conversion and production job card.**
 
-✅ **Designed an AI/deterministic separation of concerns in which language
-models handle only unstructured document understanding, while all commercial
-calculations — weight, cost, margin, tax — run through unit-tested code with no
-model involvement.**
+✅ **Designed an AI/deterministic separation of concerns in which language models
+handle only unstructured document understanding, while every commercial figure —
+weight, cost, margin, tax, totals — is produced by unit-tested code with no model
+involvement.**
 
-✅ **Implemented engineering weight calculators for round, square, hexagonal and
-flat bar sections, validated against shop-floor reference formulas to within
-0.01%.**
+✅ **Implemented a deterministic costing engine using Python `Decimal`
+arithmetic, with correct gross-margin and markup mathematics reported separately,
+guaranteeing that every printed subtotal reconciles exactly to the invoice
+total.**
 
-✅ **Wrote 100 automated tests covering geometric formulas, margin/markup
-mathematics, cost-sheet reconciliation and API error contracts.**
+✅ **Built a rule-based manufacturing feasibility engine whose capability limits
+live in configurable database tables rather than code, so a plant can correct a
+size or tolerance limit through an admin screen without a release.**
 
-✅ **Built a FastAPI service with typed configuration, versioned REST endpoints,
-auto-generated OpenAPI documentation, and a structured error contract that
-never exposes stack traces to clients.**
+✅ **Built an AI evaluation harness measuring field accuracy, missing-field
+detection, hallucination rate and schema validity separately; it identified four
+extraction defects that a passing unit-test suite had missed, each of which
+produced a plausible incorrect specification.**
 
-✅ **Designed the system to run in an offline mock mode with no API key, so the
-application and its full test suite remain usable when the AI provider is
+✅ **Implemented retrieval-augmented answering over company documents with
+mandatory source citations and an explicit refusal path, using IDF-weighted term
+coverage to reject questions the documents do not actually address.**
+
+✅ **Wrote 321 automated tests covering engineering formulas, commercial
+mathematics, workflow state machines, role-based authorisation, upload security
+and API error contracts.**
+
+✅ **Built a role-based Next.js and TypeScript interface with six user roles,
+including a specification review screen that presents each AI-extracted value
+alongside its confidence score and the source text it was read from.**
+
+✅ **Implemented security controls including bcrypt password hashing, JWT
+authentication, role-based authorisation, upload content-type verification,
+path-traversal-safe filename handling, and a startup check that refuses to run in
+production with an insecure configuration.**
+
+✅ **Designed the system to operate in an offline mock mode with no API key, so
+the application and its full test suite remain usable when the AI provider is
 unavailable.**
 
 ### One-line version for a résumé header
 
 > **RaiseIQ** — AI-assisted RFQ-to-quotation system for bright bar
-> manufacturing. Python, FastAPI, deterministic costing engine, 100 tests.
+> manufacturing. Python, FastAPI, PostgreSQL, Next.js, TypeScript. Deterministic
+> costing engine, 321 tests, AI evaluation harness.
 > *Designed for pilot at Raise Industries, Faridabad.*
 
 Note the wording: **"designed for pilot"**, not "deployed at". Use that phrasing
@@ -64,10 +86,13 @@ quotations), and the RaiseIQ time for the same ones. See
 `docs/FACTORY_DATA_REQUIRED.md` §6.3.
 
 🔒 *"Achieved [Y]% specification extraction accuracy"*
-→ Needs: the AI layer built, plus a labelled evaluation set of real anonymised
-RFQs. Accuracy on synthetic data is **not** production accuracy and must never
-be quoted as if it were. If synthetic figures are quoted at all, they must say
-"on a synthetic evaluation set of N examples".
+→ The harness currently reports **96.63% field accuracy and a 0% hallucination
+rate on a synthetic set of 16 enquiries**. That is a real measurement of a real
+system, but it is **not** production accuracy: the dataset was written by the
+same person who wrote the extractor, so it is biased toward what it already
+handles. If quoted at all, it must be stated in full as *"96.63% on a synthetic
+set of 16 examples"* — never as "RaiseIQ is 96% accurate". Unlocking the real
+figure needs 30-50 anonymised historical RFQs with a hand-written answer key.
 
 🔒 *"Processed [N] RFQs"*
 → Needs: the system running with a database, against real enquiries.

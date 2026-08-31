@@ -2,249 +2,272 @@
 
 **AI-assisted RFQ-to-quotation copilot for bright bar manufacturing.**
 
-> **Project status: early development.** The deterministic calculation core and
-> its API are built and tested. The AI extraction layer, database, frontend and
-> quotation PDF are **not built yet**. The roadmap below marks exactly what
-> exists and what does not. Nothing in this repository has been used in
-> production at any company.
+> **Status: working prototype.** The complete enquiry-to-job-card flow runs end
+> to end, with 321 backend tests and a production frontend build. It has **not**
+> been deployed or used at any company, and it contains **no real Raise
+> Industries data** — every rate, capability and customer in it is a clearly
+> labelled placeholder. See [Known limitations](#known-limitations).
 
 ---
 
-## Problem
+## The problem
 
-A bright bar manufacturer receives customer enquiries (RFQs) in whatever form
-the customer feels like sending: a typed email, a scanned PDF, a photo of a
-handwritten note, a WhatsApp screenshot, an Excel sheet.
+A bright bar manufacturer receives enquiries in whatever form the customer
+feels like sending: a typed email, a scanned PDF, a photo of a handwritten
+note, a WhatsApp screenshot, an Excel sheet.
 
-Turning one of those into a quotation means a person must:
+Turning one into a quotation means a person must read the enquiry, work out the
+grade and dimensions, check the plant can make it, calculate the weight, cost
+it, apply a margin, get it approved, and produce a formatted document.
 
-1. read the enquiry and work out the grade, shape, size, tolerance and quantity;
-2. check whether the plant can actually make it;
-3. calculate the theoretical weight;
-4. cost it — raw material, process loss, conversion, freight, overhead;
-5. apply a margin, get it approved, and produce a formatted quotation.
+Reading a messy enquiry is what language models are good at. Pricing is
+arithmetic, where a language model is exactly the wrong tool — it produces a
+*confident, plausible, unauditable* number, and a misread dimension does not
+look like an error. It looks like a quotation.
 
-Steps 1 is unstructured reading, which is what language models are good at.
-Steps 3–5 are arithmetic, where a language model is exactly the wrong tool.
-
-## Why it matters
-
-A misread dimension or a confused margin does not produce an obvious error — it
-produces a *plausible wrong number* that gets sent to a customer. RaiseIQ is
-built around keeping those two kinds of work strictly apart.
-
----
-
-## Core design rule
+## The design rule
 
 > **AI reads. Deterministic code calculates. A human approves.**
 
 | Job | Handled by | Why |
 |---|---|---|
-| Understanding an unstructured enquiry | AI *(not built yet)* | Language is genuinely hard to parse with rules |
-| Deciding a grade or dimension is missing | AI + validation *(not built yet)* | Must return `null`, never a guess |
-| Weight, cost, margin, tax, totals | **Deterministic Python** ✅ built | Must be identical every time and explainable to a customer |
-| Approving a price | **A human being** *(not built yet)* | Commercial accountability cannot be delegated to software |
+| Understanding an unstructured enquiry | AI (`mock` or `live`) | Language is genuinely hard to parse with rules |
+| Deciding a field is missing | AI + deterministic validation | Must return `null`, never a guess |
+| Weight, cost, margin, tax, totals | **Deterministic Python** | Must be identical every time and explainable to a customer |
+| Can the plant make it | **Deterministic rule engine** | A question about machines, not language |
+| Approving a price | **A human being** | Commercial accountability cannot be delegated to software |
 
-No language model is ever asked to invent a price.
+No language model is ever asked to invent a price, and no quotation can reach a
+customer without a named person approving it.
+
+---
+
+## The workflow
+
+```
+Enquiry (email / PDF / image / WhatsApp / Excel)
+   ↓  AI extraction — every field with confidence + the customer's own words
+   ↓  HUMAN REVIEW — confirm or correct each value  ← nothing proceeds without this
+   ↓  Feasibility engine — checks configured plant capability
+   ↓  Costing engine — deterministic, Decimal arithmetic
+   ↓  MANAGEMENT APPROVAL — when margin, discount or value breaches policy
+   ↓  Quotation PDF
+   ↓  Order → Production job card
+```
+
+Every step writes to an append-only audit log.
+
+## What is built
+
+| Module | Status |
+|---|---|
+| A — Authentication, 6 roles, RBAC | ✅ |
+| B — Customer management with history | ✅ |
+| C — RFQ intake: text, PDF, image, CSV, Excel | ✅ |
+| D — AI extraction with confidence + provenance | ✅ |
+| E — Unit and grade normalisation | ✅ |
+| F — Manufacturing feasibility engine | ✅ |
+| G — Weight calculators (round/square/hex/flat) | ✅ |
+| H — Commercial costing engine | ✅ |
+| I — Configurable margin approval policy | ✅ |
+| J — Quotation generation + PDF | ✅ |
+| K — Order conversion | ✅ |
+| L — Production job card + PDF | ✅ |
+| M — Inventory availability and reservation | ✅ |
+| N — Knowledge base with citations | ✅ |
+| O — Dashboard | ✅ |
+| P — Global search + lifecycle view | ✅ |
+| Q — Append-only audit log | ✅ |
+| R — AI evaluation harness | ✅ |
+| S — Error handling | ✅ |
+| T — Security safeguards | ✅ (see [Security](#security)) |
+
+**321 backend tests. 48 API endpoints. 16 frontend routes.**
 
 ---
 
-## What is built today
+## Quick start
 
-| Module | Status | Where |
-|---|---|---|
-| G — Weight calculation engine (round / square / hex / flat) | ✅ Built, 23 tests | `backend/app/domain/weights.py` |
-| H — Commercial costing engine | ✅ Built, 34 tests | `backend/app/domain/costing.py` |
-| Margin vs markup mathematics | ✅ Built, 13 tests | `backend/app/domain/pricing.py` |
-| Decimal money handling | ✅ Built, 12 tests | `backend/app/domain/money.py` |
-| Reference material densities | ✅ Built | `backend/app/domain/materials.py` |
-| REST API + OpenAPI docs | ✅ Built, 18 tests | `backend/app/api/` |
-| Structured error handling | ✅ Built | `backend/app/core/errors.py` |
-| Typed configuration, mock/live AI switch | ✅ Built | `backend/app/core/config.py` |
+Full instructions in [`QUICKSTART.md`](QUICKSTART.md). The short version:
 
-**Total: 100 passing tests.**
+```bash
+# Backend
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
+python -m app.db.seed                 # demo accounts + placeholder master data
+uvicorn app.main:app --reload         # http://127.0.0.1:8000/docs
 
-## What is *not* built yet
+# Frontend (second terminal)
+cd frontend
+npm install
+cp .env.local.example .env.local
+npm run dev                           # http://localhost:3000
+```
 
-Authentication · database and migrations · customer management · RFQ intake ·
-AI specification extraction · normalisation · feasibility engine · margin
-approval workflow · quotation PDF · order conversion · production job card ·
-inventory · knowledge base / RAG · dashboard · audit log · AI evaluation
-harness · frontend.
+Sign in as `sales@raiseiq.demo` / `demo-password-123`, create an enquiry with
+the example text, and walk the flow.
 
-These are described in the roadmap and are deliberately *not* claimed as
-working.
-
----
+**No API key is needed.** `RAISEIQ_AI_MODE=mock` is the default and the whole
+product works offline.
 
 ## Architecture
-
-See [`docs/architecture.md`](docs/architecture.md) for the diagram and the
-reasoning behind the layering.
 
 ```
 backend/
   app/
-    core/       configuration, error handling      (no business logic)
+    core/       config, security, error handling   (no business logic)
     domain/     pure business logic                (no framework, no database)
-    schemas/    API request/response shapes        (Pydantic)
+    models/     SQLAlchemy tables
+    schemas/    API request/response shapes
+    services/   orchestration, AI providers, PDF, audit
     api/v1/     HTTP endpoints                     (thin - they only translate)
-  tests/        100 tests
-docs/           architecture, interview prep, data still needed from the factory
+  alembic/      migrations
+  tests/        321 tests
+  evals/        AI evaluation harness (Module R)
+frontend/
+  app/          Next.js routes
+  components/   shared UI + charts
+  lib/          typed API client, auth, formatting
+docs/           architecture, interview prep, factory data still needed
 ```
 
-The `domain/` layer imports nothing from FastAPI. That is what makes the
-engines testable in milliseconds and reusable from a CLI, a worker or a
-different framework later.
+`domain/` imports nothing from FastAPI and nothing from the database. That is
+what makes the engines testable in milliseconds and reusable from a worker, a
+CLI or a different framework. See [`docs/architecture.md`](docs/architecture.md).
 
-## Technology stack
+## Technology
 
-| Layer | Choice | Status |
-|---|---|---|
-| Backend | Python 3.11, FastAPI, Pydantic v2 | in use |
-| Money arithmetic | `decimal.Decimal` | in use |
-| Testing | pytest | in use, 100 tests |
-| Database | SQLite (dev) → PostgreSQL (prod), SQLAlchemy + Alembic | planned |
-| Frontend | Next.js, TypeScript, Tailwind CSS | planned |
-| AI | Provider-agnostic service layer, `mock` / `live` modes | interface planned |
+| Layer | Choice |
+|---|---|
+| Backend | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic |
+| Money | `decimal.Decimal` — never `float` |
+| Database | SQLite (dev) → PostgreSQL (prod); same code, one URL change |
+| Auth | JWT (PyJWT) + bcrypt |
+| Documents | ReportLab (PDF), pypdf, openpyxl |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind 4 |
+| AI | Provider-agnostic service layer; `mock` and `live` modes |
+| Testing | pytest (321), Playwright-verified UI flow |
 
----
+## AI reliability strategy
 
-## Setup
+1. **Structured output only** — extraction fills a schema; a reply that does not
+   fit is a failure, not something to regex out of prose.
+2. **`null` beats a guess** — a field the enquiry does not state comes back
+   empty and is flagged. A gap gets reviewed; a plausible wrong value does not.
+3. **Provenance on every field** — each value carries a confidence score and the
+   exact snippet of the customer's document it came from, so a reviewer can
+   check one number without re-reading the whole document.
+4. **No commercial authority** — the model never sees a rate and never sets a
+   price.
+5. **Normalisation is deterministic** — the model is told *not* to convert
+   units. `5 MT → 5000 kg` is done by tested code, identically every time.
+6. **Unknown grades are never mapped** — "close enough" steel is the wrong
+   steel, so an unrecognised grade goes to human review rather than being
+   silently treated as a similar one.
+7. **Mock mode is first-class** — the product must work with the model switched
+   off. If it cannot, the AI is not an assistant, it is a single point of
+   failure.
 
-Requires Python 3.11 or newer.
+## Evaluation
 
 ```bash
-git clone https://github.com/thehsharma/Raise-IQ.git
-cd Raise-IQ/backend
-
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-cp .env.example .env             # defaults work offline, no API key needed
-
-uvicorn app.main:app --reload
+cd backend && python -m evals.run
 ```
 
-Then open **http://127.0.0.1:8000/docs** for interactive API documentation.
+Four metrics, deliberately never averaged into one:
 
-## Environment variables
+| Metric | On the synthetic set |
+|---|---|
+| Field accuracy | 96.63% |
+| Missing-field detection | 100% |
+| **Hallucination rate** | **0%** |
+| Schema-valid output | 100% |
 
-Every setting is prefixed `RAISEIQ_` and documented in
-[`backend/.env.example`](backend/.env.example). `.env` is git-ignored and must
-never be committed.
+> **These are NOT the product's accuracy.** The dataset is 16 synthetic
+> enquiries written for this project. Real enquiries are messier than anything
+> written by the person who built the extractor. Any figure from this harness
+> must be quoted as *"on a synthetic set of 16 examples"*.
 
-The most important one is `RAISEIQ_AI_MODE`:
-
-- `mock` *(default)* — no API key, no network. The whole application must stay
-  usable in this mode, which is what keeps tests fast and demos reliable.
-- `live` — calls a real model provider. The key is read by the backend only and
-  is never sent to the browser.
-
-## API
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/health` | Service status and current AI mode |
-| `GET` | `/api/v1/engineering/materials` | Reference density table |
-| `POST` | `/api/v1/engineering/weight` | Theoretical bar weight |
-| `POST` | `/api/v1/costing/calculate` | Costing, price, margin and tax |
-
-Full request/response schemas are generated at `/docs`.
-
-### Example
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/engineering/weight \
-  -H 'Content-Type: application/json' \
-  -d '{"shape":"round","material_grade":"EN8","diameter_mm":28,
-       "length_mm":3000,"quantity_pieces":100}'
-```
-
-```json
-{
-  "kg_per_metre": 4.8337,
-  "weight_per_piece_kg": 14.501,
-  "total_weight_kg": 1450.096,
-  "density_source": "reference table (EN8)"
-}
-```
+The harness earned its place immediately: it found four real bugs, each of which
+produced a *plausible wrong number* — the dangerous kind. See
+[`docs/interview-guide.md`](docs/interview-guide.md#bugs-the-evaluation-harness-found).
 
 ## Testing
 
 ```bash
-cd backend
-python3 -m pytest          # 100 tests
-python3 -m pytest -v       # see every test name
+cd backend && pytest              # 321 tests
+cd frontend && npm run build      # production build
+cd frontend && npx eslint .       # clean
 ```
-
-Tests cover the weight formulas against hand-calculated values, the
-margin-vs-markup distinction, costing reconciliation (every printed subtotal
-adds up to the printed total), invalid-input rejection, and the API error
-contract.
-
----
-
-## AI reliability strategy
-
-The AI layer is not built yet. When it is, it will follow these rules, which
-are already reflected in the configuration and architecture:
-
-1. **Structured output only** — extraction returns a schema-validated object,
-   never free text.
-2. **`null` beats a guess** — a field that is not in the enquiry comes back
-   empty and is flagged for review.
-3. **Confidence and provenance per field** — each extracted value carries a
-   confidence score and the snippet of the source document it came from.
-4. **No commercial authority** — the model never sees a price and never sets one.
-5. **Mock mode is a first-class citizen** — the product must work with the model
-   switched off, so failures are graceful and tests never depend on a network.
 
 ## Security
 
-- Secrets live in environment variables; `.env` is git-ignored.
-- The AI API key is backend-only and is never exposed to the frontend.
-- CORS is restricted to configured origins — never a wildcard.
-- API docs are disabled automatically when `RAISEIQ_ENVIRONMENT=production`.
-- Unhandled errors return a generic message plus an incident id; stack traces
-  are logged server-side, never sent to the browser.
-- Upload validation, authentication and audit logging are **planned, not built**.
+Implemented:
+
+- Passwords hashed with bcrypt; the plain password is never stored. Passwords
+  over bcrypt's 72-byte limit are **refused**, not silently truncated.
+- Login failures return one vague message whether or not the account exists, so
+  the endpoint cannot be used to enumerate staff email addresses.
+- JWT tokens carry only an id and a role — never anything private.
+- Role-based authorisation on every mutating endpoint.
+- Upload validation: size checked against bytes actually read (not the
+  `Content-Length` header a client can lie about), extension allow-list,
+  filename sanitising that defeats path traversal, and content sniffing so a
+  renamed executable cannot pose as a PDF.
+- Uploads stored under generated names, outside the repository, git-ignored.
+- The AI API key is backend-only and never reaches the browser.
+- CORS restricted to configured origins.
+- API docs disabled automatically in production.
+- Settings **refuse to start** in production with the development secret key, a
+  key under 32 characters, or a CORS wildcard.
+- Unhandled errors return a generic message plus an incident id; the stack trace
+  is logged server-side, never sent to the browser.
+- Append-only audit log with no update or delete path anywhere in the codebase.
+
+Known gaps, honestly:
+
+- The JWT is held in `localStorage`. Acceptable for an internal tool behind a
+  login; an httpOnly cookie plus CSRF protection is the right answer before any
+  public deployment.
+- No rate limiting on the login endpoint yet.
+- No secrets manager integration — configuration comes from `.env`.
 
 ## Known limitations
 
-- No database yet: the API calculates but stores nothing.
-- No authentication yet: every endpoint is currently open.
-- No frontend yet.
-- The material table contains **published densities only**. It contains no
-  prices, no capacities and no Raise Industries data of any kind.
-- Every number used in examples and tests is a **placeholder**, not a real
-  factory figure. See [`docs/FACTORY_DATA_REQUIRED.md`](docs/FACTORY_DATA_REQUIRED.md).
+- **No real factory data.** Plant capabilities, material rates, stock and
+  approval thresholds are all placeholders, marked `is_demo_data` in the
+  database and labelled in the UI and on generated PDFs. See
+  [`docs/FACTORY_DATA_REQUIRED.md`](docs/FACTORY_DATA_REQUIRED.md).
+- **Not deployed anywhere.** No pilot has run.
+- **Live AI mode is untested against a real key** in this environment. The code
+  path, prompts and error handling are written and reviewed; the mock path is
+  what the tests exercise.
+- Image and scanned-PDF reading requires live mode — mock mode explains this
+  rather than silently returning nothing.
+- Single-currency (INR), single-plant, no multi-tenancy.
 
 ## Business pilot
 
-RaiseIQ is **designed for a future shadow-mode pilot** at Raise Industries
-(bright bar manufacturer, Faridabad). It has **not** been deployed or used
-there. A pilot would run the system alongside the existing manual process and
-compare outputs — it would not send anything to a customer automatically.
+RaiseIQ is **designed for a shadow-mode pilot** at Raise Industries (bright bar
+manufacturer, Faridabad). It has **not** been deployed or used there. A pilot
+would run it alongside the existing manual process and compare outputs, with
+nothing sent to a customer automatically. The method and the tracking sheet are
+in [`docs/pilot-template.md`](docs/pilot-template.md).
 
-## Roadmap
+## Documentation
 
-| Phase | Contents | Status |
-|---|---|---|
-| 1 | Deterministic calculation core, API, tests, docs | ✅ done |
-| 2 | Database, RFQ intake, AI extraction, human review, feasibility, quotation PDF | next |
-| 3 | Authentication and roles, customers, approvals, audit log | planned |
-| 4 | Order conversion, inventory, production job card | planned |
-| 5 | PDF/image extraction, knowledge retrieval, evaluation harness | planned |
-| 6 | Deployment, screenshots, pilot metrics | planned |
-
-## Lessons learned
-
-Recorded as they happen in [`docs/interview-guide.md`](docs/interview-guide.md)
-— including the reasoning behind the Decimal-vs-float choice, the
-margin-vs-markup trap, and why the rounding order on a cost sheet matters.
+| Document | What it covers |
+|---|---|
+| [`QUICKSTART.md`](QUICKSTART.md) | Getting it running, step by step |
+| [`docs/architecture.md`](docs/architecture.md) | The design decisions and why |
+| [`docs/FACTORY_DATA_REQUIRED.md`](docs/FACTORY_DATA_REQUIRED.md) | Every business value still needed |
+| [`docs/interview-guide.md`](docs/interview-guide.md) | How to explain and defend this project |
+| [`docs/resume-material.md`](docs/resume-material.md) | Bullets that are true vs. blocked on measurement |
+| [`docs/pilot-template.md`](docs/pilot-template.md) | How to run the shadow-mode pilot |
+| [`docs/deployment.md`](docs/deployment.md) | Taking it to production |
 
 ---
 
