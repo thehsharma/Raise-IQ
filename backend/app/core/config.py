@@ -11,7 +11,7 @@ from __future__ import annotations
 from enum import Enum
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,6 +58,23 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
 
+    #: Signs login tokens. The default below is a development convenience only;
+    #: a validator below refuses to let it reach production.
+    secret_key: str = "dev-only-insecure-secret-key-change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    #: bcrypt work factor. 12 is the production default; tests lower it,
+    #: because hashing at production strength makes a suite crawl for no
+    #: extra safety.
+    bcrypt_rounds: int = 12
+    access_token_expire_minutes: int = 8 * 60  # one working day
+
+    #: Where uploaded enquiry documents are written. Outside the repository:
+    #: customer files must never end up in git.
+    upload_dir: str = "./storage/uploads"
+    allowed_upload_extensions: list[str] = Field(
+        default_factory=lambda: [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".csv", ".xlsx", ".txt"]
+    )
+
     # Database
     database_url: str = "sqlite:///./raiseiq.db"
 
@@ -67,17 +84,35 @@ class Settings(BaseSettings):
     ai_model: str = "claude-sonnet-5"
     ai_api_key: str | None = None
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("allowed_upload_extensions", "cors_origins", mode="before")
     @classmethod
-    def _split_cors_origins(cls, value: object) -> object:
-        """Allow CORS origins to be given as a comma-separated string.
-
-        Environment variables are always strings, so ``"a,b"`` has to become
-        ``["a", "b"]`` before pydantic validates it as a list.
-        """
+    def _split_list(cls, value: object) -> object:
+        """Accept a comma-separated string for any list setting."""
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            return [part.strip() for part in value.split(",") if part.strip()]
         return value
+
+    @model_validator(mode="after")
+    def _refuse_insecure_production_config(self) -> "Settings":
+        """Stop the process rather than run production with a known-weak key.
+
+        A default secret key that ships in a public repository is the same as no
+        authentication at all - anyone can forge a login token. Failing loudly at
+        startup is far better than running insecurely and never noticing.
+        """
+        if self.environment is Environment.PRODUCTION:
+            if self.secret_key.startswith("dev-only"):
+                raise ValueError(
+                    "RAISEIQ_SECRET_KEY is still the development default. "
+                    "Set a strong random value before running in production."
+                )
+            if len(self.secret_key) < 32:
+                raise ValueError(
+                    "RAISEIQ_SECRET_KEY must be at least 32 characters in production."
+                )
+            if "*" in self.cors_origins:
+                raise ValueError("CORS origins must not include '*' in production.")
+        return self
 
     @property
     def is_production(self) -> bool:

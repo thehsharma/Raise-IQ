@@ -21,6 +21,7 @@ htmlcov/
 *.db
 *.sqlite
 *.sqlite3
+raiseiq.db
 
 # ---- Node / Next.js ----
 node_modules/
