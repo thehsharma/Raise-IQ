@@ -144,10 +144,18 @@ def normalise_grade(raw: str) -> GradeNormalisation:
 # Shapes
 # ---------------------------------------------------------------------------
 
+#: "across flats" is a dimension label on a HEX bar, not the shape "flat".
+#: Reading it as a shape turned every hex enquiry into a flat bar - found by
+#: the evaluation harness on case easy-03.
+_ACROSS_FLATS_PHRASE = re.compile(r"\ba\.?\s*/?\s*f\.?\b|\bacross\s+flats?\b", re.IGNORECASE)
+
+
 def normalise_shape(raw: str) -> NormalisedValue:
     """Turn any of the words for a cross-section into round/square/hex/flat."""
     original = _clean(raw)
-    lowered = original.lower()
+    # Remove dimension labels before looking for shape words, so the "flats"
+    # in "across flats" cannot be mistaken for a flat bar.
+    lowered = _ACROSS_FLATS_PHRASE.sub(" ", original.lower())
 
     if not lowered:
         return NormalisedValue(None, original, 0.0, "No shape stated.", needs_review=True)

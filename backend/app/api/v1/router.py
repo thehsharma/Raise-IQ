@@ -8,12 +8,14 @@ can ship as ``/api/v2`` without breaking existing clients.
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    analytics,
     auth,
     costing,
     customers,
     engineering,
     health,
     inventory,
+    knowledge,
     orders,
     quotations,
     rfqs,
@@ -31,3 +33,5 @@ api_router.include_router(inventory.router)
 api_router.include_router(costing.router)
 api_router.include_router(quotations.router)
 api_router.include_router(orders.router)
+api_router.include_router(knowledge.router)
+api_router.include_router(analytics.router)

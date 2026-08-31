@@ -60,9 +60,28 @@ _GRADE_PATTERNS: list[tuple[str, re.Pattern[str]]] = sorted(
     key=lambda pair: -len(pair[1].pattern),
 )
 
-_DIAMETER_RE = re.compile(
-    r"(?:ø|dia\.?|diameter)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(mm|cm|inch|in|\")?"
-    r"|(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:ø|dia\b|diameter)",
+#: Two forms, tried in this order and never as one alternation.
+#:
+#: The prefixed form ("Ø32", "dia 32") is unambiguous, so it is searched for
+#: across the whole string first. Mixing both into one regex meant an earlier
+#: *suffix* match won on position: in "EN-9 Ø32" the "9" of the grade EN-9,
+#: followed by "Ø", matched the suffix form and the bar was costed as 9 mm
+#: instead of 32 mm. Found by the evaluation harness on case medium-01.
+#: The negative lookahead rejects a number followed by a LENGTH unit. In the
+#: shorthand "en8 28 dia 3mtr", the prefixed form would otherwise read
+#: "dia 3" and quote a 3 mm bar instead of a 28 mm one - the "dia" belongs to
+#: the 28 before it, not the 3 after it. Found by the evaluation harness on
+#: case hard-01.
+_DIAMETER_PREFIXED_RE = re.compile(
+    r"(?:ø|dia\.?|diameter)\s*[:=]?\s*(\d+(?:\.\d+)?)"
+    r"(?!\s*(?:mtrs?|metres?|meters?|m|ft|feet)\b)"
+    r"\s*(mm|cm|inch|in|\")?",
+    re.IGNORECASE,
+)
+#: The suffix form ("32 mm dia"). The lookbehind stops a digit that is part of
+#: a grade name (the 9 in EN-9) from being read as a dimension.
+_DIAMETER_SUFFIXED_RE = re.compile(
+    r"(?<![A-Za-z0-9\-])(\d+(?:\.\d+)?)\s*(?:mm)?\s*(?:ø|dia\b|diameter)",
     re.IGNORECASE,
 )
 _ACROSS_FLATS_RE = re.compile(
@@ -161,11 +180,26 @@ class MockExtractionProvider:
         return item
 
     def _read_grade(self, text: str) -> FieldValue:
+        """Find the material grade named earliest in the enquiry.
+
+        Trying patterns in order of pattern length meant that in
+        "(1) EN8 ... (2) EN19 ...", EN19 was returned because its pattern is
+        longer - even though EN8 is the first product mentioned. Position in
+        the text is what a reader would use, so that is what is used here.
+        Ties (EN8 vs EN80 at the same position) go to the longer match.
+        Found by the evaluation harness on case hard-04.
+        """
+        best: tuple[int, int, str, re.Match[str]] | None = None
         for code, pattern in _GRADE_PATTERNS:
             match = pattern.search(text)
-            if match:
-                return _found(code, _snippet(text, match), 0.95)
-        return _empty()
+            if match is None:
+                continue
+            candidate = (match.start(), -len(match.group(0)), code, match)
+            if best is None or candidate[:2] < best[:2]:
+                best = candidate
+        if best is None:
+            return _empty()
+        return _found(best[2], _snippet(text, best[3]), 0.95)
 
     def _read_shape(self, text: str) -> FieldValue:
         result = normalise_shape(text)
@@ -206,12 +240,12 @@ class MockExtractionProvider:
             item.across_flats_mm = _found(float(af_match.group(1)), _snippet(text, af_match), 0.95)
             return
 
-        dia_match = _DIAMETER_RE.search(text)
+        dia_match = _DIAMETER_PREFIXED_RE.search(text) or _DIAMETER_SUFFIXED_RE.search(text)
         if dia_match:
-            number = dia_match.group(1) or dia_match.group(3)
-            if number:
-                item.diameter_mm = _found(float(number), _snippet(text, dia_match), 0.95)
-                return
+            item.diameter_mm = _found(
+                float(dia_match.group(1)), _snippet(text, dia_match), 0.95
+            )
+            return
 
         flat_match = _FLAT_RE.search(text)
         if flat_match and shape == "flat":
