@@ -18,6 +18,11 @@ from app.models import (
     RFQStatus,
     UserRole,
 )
+from app.schemas.feasibility import (
+    AvailabilityResponse,
+    CheckResponse,
+    FeasibilityResponse,
+)
 from app.schemas.rfq import (
     ExtractedFieldResponse,
     ExtractionResponse,
@@ -29,7 +34,7 @@ from app.schemas.rfq import (
     RFQUpdate,
     UploadResponse,
 )
-from app.services import audit, files, rfq_service
+from app.services import audit, feasibility_service, files, rfq_service
 
 router = APIRouter(prefix="/rfqs", tags=["rfqs"])
 
@@ -320,3 +325,46 @@ def rfq_audit(rfq_id: int, db: DbSession, _user: CurrentUser) -> list[dict]:
         }
         for entry in audit.history_for(db, "rfq", rfq_id)
     ]
+
+
+@router.post(
+    "/{rfq_id}/feasibility",
+    response_model=list[FeasibilityResponse],
+    summary="Check manufacturing feasibility",
+)
+def feasibility(rfq_id: int, db: DbSession, _user: CurrentUser) -> list[FeasibilityResponse]:
+    """Check every line of the enquiry against the plant's configured capability.
+
+    Entirely deterministic: it compares numbers against rules held in the
+    database. No AI is involved, because "can we make this" is a question about
+    machines, not about language.
+    """
+    rfq = _load(db, rfq_id)
+    if not rfq.items:
+        raise InvalidInputError(
+            "This enquiry has no specification lines yet. Run extraction and "
+            "complete the review first."
+        )
+
+    responses: list[FeasibilityResponse] = []
+    for item in rfq.items:
+        result, availability = feasibility_service.assess(db, item)
+        responses.append(
+            FeasibilityResponse(
+                rfq_item_id=item.id,
+                verdict=result.verdict,
+                is_quotable=result.is_quotable,
+                checks=[
+                    CheckResponse(
+                        name=c.name, passed=c.passed, verdict=c.verdict, message=c.message
+                    )
+                    for c in result.checks
+                ],
+                reasons=result.reasons,
+                warnings=result.warnings,
+                required_actions=result.required_actions,
+                assumptions=result.assumptions,
+                inventory=AvailabilityResponse(**availability.__dict__),
+            )
+        )
+    return responses

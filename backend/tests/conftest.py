@@ -135,3 +135,32 @@ def auth_headers(client: TestClient):
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
     return _headers
+
+
+# --------------------------------------------------------------------------
+# Master data fixtures (demo capability rules and stock)
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture
+def capabilities(db: Session):
+    """Load the demo plant capability rules the feasibility engine reads."""
+    from app.db.seed import DEMO_CAPABILITIES
+    from app.models import ProcessCapability
+
+    rows = [ProcessCapability(**payload, is_demo_data=True) for payload in DEMO_CAPABILITIES]
+    db.add_all(rows)
+    db.commit()
+    return rows
+
+
+@pytest.fixture
+def stock(db: Session):
+    """Load demo inventory."""
+    from app.db.seed import DEMO_INVENTORY
+    from app.models import InventoryItem
+
+    rows = [InventoryItem(**payload, is_demo_data=True) for payload in DEMO_INVENTORY]
+    db.add_all(rows)
+    db.commit()
+    return rows
