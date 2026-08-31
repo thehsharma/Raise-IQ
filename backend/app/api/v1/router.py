@@ -14,6 +14,8 @@ from app.api.v1.endpoints import (
     engineering,
     health,
     inventory,
+    orders,
+    quotations,
     rfqs,
     users,
 )
@@ -27,3 +29,5 @@ api_router.include_router(customers.router)
 api_router.include_router(rfqs.router)
 api_router.include_router(inventory.router)
 api_router.include_router(costing.router)
+api_router.include_router(quotations.router)
+api_router.include_router(orders.router)

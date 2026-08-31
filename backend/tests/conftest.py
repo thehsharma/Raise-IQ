@@ -164,3 +164,19 @@ def stock(db: Session):
     db.add_all(rows)
     db.commit()
     return rows
+
+
+@pytest.fixture
+def material_rates(db: Session):
+    """Load the material master and demo purchase rates."""
+    from app.db.seed import _seed_materials, _seed_rates
+
+    _seed_materials(db)
+    _seed_rates(db)
+    db.commit()
+
+
+@pytest.fixture
+def master_data(db: Session, capabilities, stock, material_rates):
+    """Everything the commercial flow needs: capabilities, stock and rates."""
+    return True

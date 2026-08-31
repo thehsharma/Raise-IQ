@@ -23,6 +23,11 @@ from app.schemas.feasibility import (
     CheckResponse,
     FeasibilityResponse,
 )
+from app.schemas.quotation import (
+    LineCostingResponse,
+    RFQCostingRequest,
+    RFQCostingResponse,
+)
 from app.schemas.rfq import (
     ExtractedFieldResponse,
     ExtractionResponse,
@@ -34,7 +39,7 @@ from app.schemas.rfq import (
     RFQUpdate,
     UploadResponse,
 )
-from app.services import audit, feasibility_service, files, rfq_service
+from app.services import audit, costing_service, feasibility_service, files, rfq_service
 
 router = APIRouter(prefix="/rfqs", tags=["rfqs"])
 
@@ -368,3 +373,91 @@ def feasibility(rfq_id: int, db: DbSession, _user: CurrentUser) -> list[Feasibil
             )
         )
     return responses
+
+
+@router.post(
+    "/{rfq_id}/costing",
+    response_model=RFQCostingResponse,
+    summary="Cost every line of an enquiry",
+    dependencies=[Depends(require_roles(UserRole.COSTING, UserRole.ADMIN))],
+)
+def costing(
+    rfq_id: int, payload: RFQCostingRequest, db: DbSession, actor: CurrentUser
+) -> RFQCostingResponse:
+    """Run the deterministic costing engine over every line and store the result.
+
+    The commercial inputs supplied here apply to all lines. The raw material
+    rate is optional - when omitted it is read from the rate master for that
+    grade, and the response says which rate was used and whether it is still a
+    placeholder.
+    """
+    from decimal import Decimal
+
+    from app.domain.approval_policy import evaluate
+    from app.services.quotation_service import current_policy, describe_item
+
+    rfq = _load(db, rfq_id)
+    if not rfq.items:
+        raise InvalidInputError(
+            "This enquiry has no specification lines yet. Run extraction and "
+            "complete the review first."
+        )
+
+    overrides = {
+        name: value
+        for name, value in payload.model_dump(exclude_none=True).items()
+    }
+
+    lines: list[LineCostingResponse] = []
+    total_value = Decimal("0")
+    total_cost = Decimal("0")
+
+    for item in rfq.items:
+        _, result, notes = costing_service.calculate_and_store(db, item, dict(overrides), actor)
+        total_value += result.net_selling_price
+        total_cost += result.total_cost
+        lines.append(
+            LineCostingResponse(
+                rfq_item_id=item.id,
+                line_number=item.line_number,
+                description=describe_item(item),
+                finished_weight_kg=float(result.finished_weight_kg),
+                raw_material_required_kg=float(result.raw_material_required_kg),
+                total_cost=float(result.total_cost),
+                cost_per_kg=float(result.cost_per_kg),
+                net_selling_price=float(result.net_selling_price),
+                selling_rate_per_kg=float(result.selling_rate_per_kg),
+                gross_profit=float(result.gross_profit),
+                gross_margin_percent=float(result.gross_margin_percent),
+                markup_on_cost_percent=float(result.markup_on_cost_percent),
+                tax_amount=float(result.tax_amount),
+                quotation_value=float(result.quotation_value),
+                warnings=result.warnings,
+                notes=notes,
+            )
+        )
+
+    overall_margin = (
+        ((total_value - total_cost) / total_value * 100).quantize(Decimal("0.01"))
+        if total_value > 0
+        else Decimal("0")
+    )
+    decision = evaluate(
+        current_policy(),
+        gross_margin_percent=overall_margin,
+        discount_percent=Decimal(str(payload.discount_percent)),
+        order_value=total_value,
+    )
+
+    db.commit()
+    return RFQCostingResponse(
+        rfq_id=rfq.id,
+        rfq_number=rfq.rfq_number,
+        lines=lines,
+        total_value=float(total_value),
+        total_cost=float(total_cost),
+        overall_margin_percent=float(overall_margin),
+        approval_required=decision.approval_required,
+        approval_reasons=decision.reasons,
+        approval_warnings=decision.warnings,
+    )

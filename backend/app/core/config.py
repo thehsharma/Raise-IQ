@@ -75,6 +75,28 @@ class Settings(BaseSettings):
         default_factory=lambda: [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".csv", ".xlsx", ".txt"]
     )
 
+    # ---------------------------------------------------------------
+    # Commercial policy. ALL PLACEHOLDER VALUES.
+    #
+    # These thresholds decide when a quotation needs management approval. The
+    # real numbers are a Raise Industries business decision - see
+    # docs/FACTORY_DATA_REQUIRED.md section 3. They live in configuration, not
+    # in code, so they can be corrected without a release.
+    # ---------------------------------------------------------------
+    approval_min_margin_percent: float = 12.0
+    approval_max_discount_percent: float = 5.0
+    approval_order_value_threshold: float = 500_000.0
+    quotation_validity_days: int = 15
+    #: Set false once the thresholds above are confirmed by management.
+    commercial_policy_is_demo: bool = True
+
+    # Company details printed on quotations. Placeholders until supplied.
+    company_name: str = "Raise Industries"
+    company_address: str = "Faridabad, Haryana, India"
+    company_gst: str = ""
+    company_email: str = ""
+    company_phone: str = ""
+
     # Database
     database_url: str = "sqlite:///./raiseiq.db"
 
