@@ -48,3 +48,6 @@ frontend/.next/
 frontend/node_modules/
 frontend/.env.local
 next-env.d.ts
+
+# ---- Generated evaluation reports (re-runnable; not source) ----
+evals/reports/*.json
