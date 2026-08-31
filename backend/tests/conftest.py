@@ -9,12 +9,18 @@ database is not shared between threads.
 from __future__ import annotations
 
 import os
-
-# Set BEFORE any app module imports, because settings are cached on first read.
-# A low bcrypt work factor keeps the suite fast; production uses the default 12.
-os.environ.setdefault("RAISEIQ_BCRYPT_ROUNDS", "4")
-
 import tempfile
+
+# These must be set BEFORE any app module is imported, because settings are
+# cached the first time they are read.
+#
+# A low bcrypt work factor keeps the suite fast; production keeps the default 12.
+os.environ.setdefault("RAISEIQ_BCRYPT_ROUNDS", "4")
+# Uploads go to a throwaway directory, never into the project tree.
+os.environ.setdefault(
+    "RAISEIQ_UPLOAD_DIR", os.path.join(tempfile.gettempdir(), "raiseiq_test_uploads")
+)
+
 from collections.abc import Generator
 
 import pytest

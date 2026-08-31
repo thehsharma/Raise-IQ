@@ -81,7 +81,7 @@ class Settings(BaseSettings):
     # AI provider. The key is optional precisely because mock mode must work
     # without one.
     ai_mode: AIMode = AIMode.MOCK
-    ai_model: str = "claude-sonnet-5"
+    ai_model: str = "claude-opus-5"
     ai_api_key: str | None = None
 
     @field_validator("allowed_upload_extensions", "cors_origins", mode="before")
