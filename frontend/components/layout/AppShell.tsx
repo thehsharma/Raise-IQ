@@ -39,6 +39,7 @@ const NAVIGATION: NavSection[] = [
       { label: "Enquiries", href: "/rfqs" },
       { label: "New enquiry", href: "/rfqs/new", roles: ["sales", "costing"] },
       { label: "Customers", href: "/customers" },
+      { label: "WhatsApp", href: "/whatsapp" },
     ],
   },
   {

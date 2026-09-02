@@ -47,7 +47,7 @@ produced a plausible incorrect specification.**
 mandatory source citations and an explicit refusal path, using IDF-weighted term
 coverage to reject questions the documents do not actually address.**
 
-✅ **Wrote 321 automated tests covering engineering formulas, commercial
+✅ **Wrote 381 automated tests covering engineering formulas, commercial
 mathematics, workflow state machines, role-based authorisation, upload security
 and API error contracts.**
 
@@ -60,6 +60,11 @@ authentication, role-based authorisation, upload content-type verification,
 path-traversal-safe filename handling, and a startup check that refuses to run in
 production with an insecure configuration.**
 
+✅ **Integrated the WhatsApp Business Cloud API so customers can send enquiries
+by message, with HMAC-SHA256 webhook signature verification, idempotent handling
+of Meta's retry delivery, and an automatic acknowledgement that reflects the
+extracted specification back to the customer without quoting a price.**
+
 ✅ **Designed the system to operate in an offline mock mode with no API key, so
 the application and its full test suite remain usable when the AI provider is
 unavailable.**
@@ -68,7 +73,7 @@ unavailable.**
 
 > **RaiseIQ** — AI-assisted RFQ-to-quotation system for bright bar
 > manufacturing. Python, FastAPI, PostgreSQL, Next.js, TypeScript. Deterministic
-> costing engine, 321 tests, AI evaluation harness.
+> costing engine, 381 tests, AI evaluation harness.
 > *Designed for pilot at Raise Industries, Faridabad.*
 
 Note the wording: **"designed for pilot"**, not "deployed at". Use that phrasing
@@ -86,12 +91,12 @@ quotations), and the RaiseIQ time for the same ones. See
 `docs/FACTORY_DATA_REQUIRED.md` §6.3.
 
 🔒 *"Achieved [Y]% specification extraction accuracy"*
-→ The harness currently reports **96.63% field accuracy and a 0% hallucination
-rate on a synthetic set of 16 enquiries**. That is a real measurement of a real
+→ The harness currently reports **99.01% field accuracy and a 0% hallucination
+rate on a synthetic set of 19 enquiries**. That is a real measurement of a real
 system, but it is **not** production accuracy: the dataset was written by the
 same person who wrote the extractor, so it is biased toward what it already
-handles. If quoted at all, it must be stated in full as *"96.63% on a synthetic
-set of 16 examples"* — never as "RaiseIQ is 96% accurate". Unlocking the real
+handles. If quoted at all, it must be stated in full as *"99.01% on a synthetic
+set of 19 examples"* — never as "RaiseIQ is 96% accurate". Unlocking the real
 figure needs 30-50 anonymised historical RFQs with a hand-written answer key.
 
 🔒 *"Processed [N] RFQs"*

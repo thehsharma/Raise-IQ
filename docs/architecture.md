@@ -18,20 +18,21 @@ structure.
 Everything below is built.
 
 ```
-                        ┌─────────────────────────┐
-                        │          User           │
-                        │  Sales · Costing        │
-                        │  Management · Production│
-                        └────────────┬────────────┘
-                                     │ HTTPS
+   ┌──────────────────┐        ┌─────────────────────────┐
+   │ Customer on      │        │          User           │
+   │ WhatsApp         │        │  Sales · Costing        │
+   └────────┬─────────┘        │  Management · Production│
+            │ Meta Cloud API   └────────────┬────────────┘
+            │ (signed webhook)              │ HTTPS
                         ┌────────────▼────────────┐
                         │   Next.js frontend      │
                         │   16 routes, 6 roles    │
                         └────────────┬────────────┘
                                      │ REST /api/v1  (JWT bearer)
+            └──────────────┐   ┌───────────┘
                         ┌────────────▼────────────┐
                         │   FastAPI API layer     │
-                        │   48 endpoints          │  thin: translate only
+                        │   54 endpoints          │  thin: translate only
                         └────────────┬────────────┘
                                      │
         ┌────────────────────────────┼────────────────────────────┐
@@ -74,6 +75,19 @@ Everything below is built.
 Cross-cutting: append-only audit log on every state change;
                role-based access on every mutating endpoint.
 ```
+
+## The WhatsApp channel obeys the same rules
+
+An enquiry arriving by WhatsApp takes exactly the same path as one typed into
+the web form: it becomes an RFQ, extraction proposes a specification, and a
+person confirms it before anything is priced. The channel adds an inbox; it does
+not add a shortcut.
+
+The automatic reply reflects the *extraction* back to the customer, not the
+stored specification — because the stored specification is deliberately still
+empty at that point, awaiting human review. Echoing the AI's reading to the one
+person who knows whether it is right is the best available use of it, and it
+commits the company to nothing.
 
 ## The two hard boundaries
 

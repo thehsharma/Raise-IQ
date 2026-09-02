@@ -11,6 +11,8 @@ from app.models.customer import Customer
 from app.models.enums import (
     ApprovalStatus,
     AuditAction,
+    MessageDirection,
+    MessageStatus,
     ExtractionMode,
     FeasibilityVerdict,
     JobStatus,
@@ -20,12 +22,14 @@ from app.models.enums import (
     RFQStatus,
     UserRole,
     ValidationStatus,
+    WhatsAppMessageType,
 )
 from app.models.master import InventoryItem, Material, MaterialRate, ProcessCapability
 from app.models.production import Order, ProductionJob
 from app.models.rfq import RFQ, ExtractedField, ExtractionResult, RFQItem
 from app.models.system import AuditLog, KnowledgeDocument
 from app.models.user import User
+from app.models.whatsapp import WhatsAppContact, WhatsAppMessage
 
 __all__ = [
     "Base", "TimestampMixin", "utcnow",
@@ -38,4 +42,6 @@ __all__ = [
     "QuotationStatus", "ApprovalStatus",
     "Order", "ProductionJob", "OrderStatus", "JobStatus",
     "KnowledgeDocument", "AuditLog", "AuditAction",
+    "WhatsAppContact", "WhatsAppMessage",
+    "MessageDirection", "MessageStatus", "WhatsAppMessageType",
 ]

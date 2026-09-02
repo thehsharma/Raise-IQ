@@ -122,4 +122,34 @@ class AuditAction(str, Enum):
     REJECTED = "rejected"
     STATUS_CHANGE = "status_change"
     ORDER_CONVERSION = "order_conversion"
+    WHATSAPP_INBOUND = "whatsapp_inbound"
+    WHATSAPP_OUTBOUND = "whatsapp_outbound"
     LOGIN = "login"
+
+
+class MessageDirection(str, Enum):
+    """Which way a WhatsApp message travelled."""
+
+    INBOUND = "inbound"
+    OUTBOUND = "outbound"
+
+
+class MessageStatus(str, Enum):
+    """What happened to a message we tried to send."""
+
+    RECEIVED = "received"
+    QUEUED = "queued"
+    SENT = "sent"
+    DELIVERED = "delivered"
+    READ = "read"
+    FAILED = "failed"
+
+
+class WhatsAppMessageType(str, Enum):
+    """The kinds of message RaiseIQ knows how to handle."""
+
+    TEXT = "text"
+    IMAGE = "image"
+    DOCUMENT = "document"
+    AUDIO = "audio"
+    UNSUPPORTED = "unsupported"

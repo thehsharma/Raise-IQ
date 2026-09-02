@@ -12,7 +12,7 @@ system and the person is free information about where the system is wrong.
 
 ## Why not just switch it on
 
-Because the honest answer to "how accurate is it?" today is *"96.63% on sixteen
+Because the honest answer to "how accurate is it?" today is *"99.01% on nineteen
 synthetic enquiries I wrote myself"*, which is not evidence about real
 enquiries. A shadow pilot is how that becomes a real number.
 

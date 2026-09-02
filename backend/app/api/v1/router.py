@@ -20,6 +20,7 @@ from app.api.v1.endpoints import (
     quotations,
     rfqs,
     users,
+    whatsapp,
 )
 
 api_router = APIRouter()
@@ -35,3 +36,4 @@ api_router.include_router(quotations.router)
 api_router.include_router(orders.router)
 api_router.include_router(knowledge.router)
 api_router.include_router(analytics.router)
+api_router.include_router(whatsapp.router)

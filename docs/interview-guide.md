@@ -20,7 +20,7 @@ an unbuilt feature fails fast, because the next question is always "show me".
 > So the AI extracts, a person confirms every field, and then tested Python does
 > the weight, cost, margin and tax. The full flow runs end to end — intake,
 > extraction, review, feasibility, costing, approval, PDF, order, job card —
-> with 321 tests behind it.
+> with 381 tests behind it.
 
 Then stop. Let them pick where to dig.
 
@@ -125,9 +125,19 @@ it.
 | 2 | `EN-9 Ø32` read the diameter as **9** | Bar costed at 9 mm instead of 32 mm — a twelfth of the weight | One regex alternation let an earlier *suffix* match (`9 Ø`) beat the correct prefix match | Two separate patterns, prefix tried first, plus a lookbehind so a grade's digits can't be a dimension |
 | 3 | Two-item enquiry returned the **second** grade | Quoting EN19 when the customer asked for EN8 first | Patterns tried longest-first, not by position in the text | Pick the grade named earliest, ties to the longer match |
 | 4 | `en8 28 dia 3mtr` read a **3 mm** diameter | Wrong bar entirely | "dia 3" matched — the `dia` belongs to the 28 *before* it | Negative lookahead rejecting a number followed by a length unit |
+| 5 | `need EN19 bars` read a quantity of **19 pieces** | Would have costed 19 pieces instead of the real tonnage | The grade's digits sat next to the word "bars" | Lookbehind: a digit inside a grade token is not a quantity |
+| 6 | `5000kgs` (no space) matched **nothing** | The quantity was silently dropped | The pattern demanded a word boundary before the unit | Boundary removed at the front, kept at the back so `3mtr` still isn't 3 tonnes |
 
-Field accuracy went 93.26% → 96.63%, hallucination stayed at 0%. Every one is
-pinned by a regression test named after the case that found it.
+Field accuracy went 93.26% → 99.01% across the six fixes, hallucination stayed
+at 0%, and the dataset grew from 16 to 19 cases. Every bug is pinned by a
+regression test named after the case that found it.
+
+Bugs 5 and 6 are worth their own note: they were found not by the harness but
+**by reading the WhatsApp bot's own replies out loud**. The acknowledgement
+message said *"Quantity: 19 pcs"* for an enquiry that never mentioned a
+quantity. Making the system explain itself to a customer surfaced a defect that
+a passing test suite and a labelled dataset had both missed — because writing
+the output where a human will read it is itself a test.
 
 **The lesson worth stating:** all four were invisible to unit tests written by
 the same person who wrote the parser, because they encoded the same assumptions.
@@ -186,6 +196,42 @@ Four verdicts, worst failing check wins. A short bar is a *condition* (it needs
 cutting, which costs money); an oversize bar is a *refusal*. Stock shortage is a
 warning, never a refusal — being out of stock changes how a job is planned, not
 whether it is possible.
+
+### WhatsApp channel (Module U)
+
+**"Why is the bot not allowed to quote?"** — the question they will ask.
+
+Because a number sent over WhatsApp reads as a commitment from the company, it
+arrives with no terms around it, and it cannot be withdrawn. The bot
+acknowledges the enquiry, reflects the specification back so the customer can
+correct a misreading at the cheapest possible moment, and hands over. There is a
+test that fails if a price ever appears in an automatic reply.
+
+**"Why not whatsapp-web.js? It's much easier."** — the second question, and the
+one that separates a considered answer from a quick one.
+
+Because it automates a personal account through WhatsApp Web. It breaches the
+Business Terms, Meta bans numbers caught doing it, and the banned number would be
+the one every customer already has saved. For a hobby project that is a risk; for
+a manufacturer's commercial channel it is unacceptable. So: official Cloud API,
+which is slower to set up once and then keeps working.
+
+**Security.** The webhook URL is public by necessity. Every request carries an
+HMAC-SHA256 signature over the raw body, checked with `hmac.compare_digest`
+(constant time — a normal `==` returns faster the earlier it finds a difference,
+which leaks the correct signature one character at a time). The hash must be
+computed over the raw bytes: re-serialising parsed JSON changes key order and the
+signature never matches. And a missing app secret rejects everything rather than
+accepting everything — it fails closed.
+
+**Idempotency.** Meta retries a webhook until it gets a 200, so every message is
+deduplicated on its WhatsApp id. That is also *why* the endpoint returns 500 on
+an internal failure instead of swallowing it: a retry is safe, and a lost
+enquiry is not.
+
+**The 24-hour window.** WhatsApp only permits a free-form reply within 24 hours
+of the customer's last message. RaiseIQ checks that itself and explains it,
+rather than surfacing Meta's error code 131047 to a salesperson.
 
 ### Knowledge base (Module N)
 
@@ -271,3 +317,7 @@ design question.
    opening a browser.
 6. **A confident wrong answer is the failure mode to design against**, in the
    extractor, in the retriever, and in the costing engine alike.
+7. **Making the system explain itself to a customer is a testing technique.**
+   Two extraction bugs survived both the test suite and the evaluation harness,
+   and were obvious the moment the bot had to say out loud what it thought the
+   customer had asked for.

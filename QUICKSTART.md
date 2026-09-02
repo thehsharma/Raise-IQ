@@ -94,7 +94,7 @@ That is the full journey the product exists to support.
 
 ```bash
 cd backend
-pytest                     # 321 tests, about 20 seconds
+pytest                     # 381 tests, about 20 seconds
 pytest -v                  # see every test name
 python -m evals.run        # AI extraction evaluation
 ```
@@ -104,6 +104,32 @@ cd frontend
 npm run build              # production build
 npx eslint .               # linting
 ```
+
+---
+
+## 6. Try the WhatsApp channel (optional)
+
+Add to `backend/.env` and restart:
+
+```
+RAISEIQ_WHATSAPP_ENABLED=true
+```
+
+Open **WhatsApp** in the sidebar, then simulate a customer message:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/whatsapp/webhook \
+  -H 'Content-Type: application/json' \
+  -d '{"object":"whatsapp_business_account","entry":[{"id":"W","changes":[{"field":"messages","value":{
+    "messaging_product":"whatsapp","metadata":{"display_phone_number":"1","phone_number_id":"2"},
+    "contacts":[{"profile":{"name":"Test Buyer"},"wa_id":"919000000001"}],
+    "messages":[{"from":"919000000001","id":"test-001","timestamp":"'"$(date +%s)"'",
+      "type":"text","text":{"body":"Please quote EN8 round bar 28mm dia x 3 mtr, h9, 5 MT"}}]}}]}]}'
+```
+
+The conversation, the automatic reply and a new enquiry all appear at once.
+Nothing is sent to real WhatsApp — see `docs/whatsapp-setup.md` to connect it
+for real.
 
 ---
 

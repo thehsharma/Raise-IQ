@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 
 # These must be set BEFORE any app module is imported, because settings are
 # cached the first time they are read.
 #
 # A low bcrypt work factor keeps the suite fast; production keeps the default 12.
 os.environ.setdefault("RAISEIQ_BCRYPT_ROUNDS", "4")
+# The WhatsApp channel is off by default; tests that need it switch it on.
+os.environ.setdefault("RAISEIQ_WHATSAPP_ENABLED", "true")
 # Uploads go to a throwaway directory, never into the project tree.
 os.environ.setdefault(
     "RAISEIQ_UPLOAD_DIR", os.path.join(tempfile.gettempdir(), "raiseiq_test_uploads")
@@ -180,3 +183,78 @@ def material_rates(db: Session):
 def master_data(db: Session, capabilities, stock, material_rates):
     """Everything the commercial flow needs: capabilities, stock and rates."""
     return True
+
+
+@pytest.fixture
+def whatsapp(db: Session):
+    """A fresh mock WhatsApp provider for each test.
+
+    The provider is cached process-wide so it keeps its record of what it sent,
+    so the cache has to be cleared between tests or one test sees another's
+    messages.
+    """
+    from app.services.whatsapp import get_whatsapp_provider, reset_provider_cache
+
+    reset_provider_cache()
+    provider = get_whatsapp_provider()
+    yield provider
+    reset_provider_cache()
+
+
+def whatsapp_payload(
+    text: str | None = "EN8 round bar 28mm dia x 3 mtr, h9, 5 MT",
+    *,
+    timestamp: int | None = None,
+    wa_id: str = "919000000001",
+    name: str = "Demo Buyer",
+    message_id: str = "wamid.TEST001",
+    message_type: str = "text",
+    media_id: str | None = None,
+    mime_type: str | None = None,
+    caption: str | None = None,
+) -> dict:
+    """Build a webhook body in the exact shape Meta sends."""
+    # A current timestamp, not a fixed one. WhatsApp only permits a free-form
+    # reply within 24 hours of the customer's last message, so a hardcoded
+    # epoch would put every test message outside the window and no reply would
+    # ever be sent.
+    message: dict = {
+        "from": wa_id,
+        "id": message_id,
+        "timestamp": str(timestamp if timestamp is not None else int(time.time())),
+        "type": message_type,
+    }
+    if message_type == "text":
+        message["text"] = {"body": text}
+    else:
+        message[message_type] = {
+            "id": media_id or "media.123",
+            "mime_type": mime_type or "image/jpeg",
+        }
+        if caption:
+            message[message_type]["caption"] = caption
+
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "WABA_ID",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {
+                                "display_phone_number": "15550001",
+                                "phone_number_id": "PHONE_ID",
+                            },
+                            "contacts": [
+                                {"profile": {"name": name}, "wa_id": wa_id}
+                            ],
+                            "messages": [message],
+                        },
+                    }
+                ],
+            }
+        ],
+    }

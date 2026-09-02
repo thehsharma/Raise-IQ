@@ -3,7 +3,7 @@
 **AI-assisted RFQ-to-quotation copilot for bright bar manufacturing.**
 
 > **Status: working prototype.** The complete enquiry-to-job-card flow runs end
-> to end, with 321 backend tests and a production frontend build. It has **not**
+> to end, with 381 backend tests and a production frontend build. It has **not**
 > been deployed or used at any company, and it contains **no real Raise
 > Industries data** — every rate, capability and customer in it is a clearly
 > labelled placeholder. See [Known limitations](#known-limitations).
@@ -57,6 +57,30 @@ Enquiry (email / PDF / image / WhatsApp / Excel)
 
 Every step writes to an append-only audit log.
 
+### The WhatsApp channel
+
+A customer can send the enquiry straight to the business WhatsApp number.
+RaiseIQ logs it, reads it, and replies with what it understood:
+
+> Thank you. Your enquiry is logged as **RFQ-2026-0001**.
+>
+> This is what we understood:
+> • Material: EN8 · Shape: Round · Size: 28 mm dia
+> • Length: 3000 mm · Tolerance: h9 · Quantity: 5 mt
+>
+> Please confirm or correct anything above. Our team will review this and send
+> you a formal quotation.
+
+Note what the reply does **not** contain: a price, a rate, or a delivery
+commitment. Reflecting the specification back lets the customer catch a
+misreading at the cheapest possible moment; everything commercial still goes out
+as an approved quotation PDF signed off by a named person.
+
+Built on Meta's **official WhatsApp Business Cloud API**. Libraries that
+automate a personal account through WhatsApp Web breach the terms of service and
+get numbers banned, so they are not used. Works fully offline in mock mode with
+no Meta account — see [`docs/whatsapp-setup.md`](docs/whatsapp-setup.md).
+
 ## What is built
 
 | Module | Status |
@@ -81,8 +105,9 @@ Every step writes to an append-only audit log.
 | R — AI evaluation harness | ✅ |
 | S — Error handling | ✅ |
 | T — Security safeguards | ✅ (see [Security](#security)) |
+| U — WhatsApp channel (official Cloud API) | ✅ |
 
-**321 backend tests. 48 API endpoints. 16 frontend routes.**
+**381 backend tests. 54 API endpoints. 17 frontend routes.**
 
 ---
 
@@ -125,7 +150,7 @@ backend/
     services/   orchestration, AI providers, PDF, audit
     api/v1/     HTTP endpoints                     (thin - they only translate)
   alembic/      migrations
-  tests/        321 tests
+  tests/        381 tests
   evals/        AI evaluation harness (Module R)
 frontend/
   app/          Next.js routes
@@ -149,7 +174,7 @@ CLI or a different framework. See [`docs/architecture.md`](docs/architecture.md)
 | Documents | ReportLab (PDF), pypdf, openpyxl |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind 4 |
 | AI | Provider-agnostic service layer; `mock` and `live` modes |
-| Testing | pytest (321), Playwright-verified UI flow |
+| Testing | pytest (381), Playwright-verified UI flow |
 
 ## AI reliability strategy
 
@@ -181,24 +206,24 @@ Four metrics, deliberately never averaged into one:
 
 | Metric | On the synthetic set |
 |---|---|
-| Field accuracy | 96.63% |
+| Field accuracy | 99.01% |
 | Missing-field detection | 100% |
 | **Hallucination rate** | **0%** |
 | Schema-valid output | 100% |
 
-> **These are NOT the product's accuracy.** The dataset is 16 synthetic
+> **These are NOT the product's accuracy.** The dataset is 19 synthetic
 > enquiries written for this project. Real enquiries are messier than anything
 > written by the person who built the extractor. Any figure from this harness
-> must be quoted as *"on a synthetic set of 16 examples"*.
+> must be quoted as *"on a synthetic set of 19 examples"*.
 
-The harness earned its place immediately: it found four real bugs, each of which
+The harness earned its place immediately: it found six real bugs, each of which
 produced a *plausible wrong number* — the dangerous kind. See
 [`docs/interview-guide.md`](docs/interview-guide.md#bugs-the-evaluation-harness-found).
 
 ## Testing
 
 ```bash
-cd backend && pytest              # 321 tests
+cd backend && pytest              # 381 tests
 cd frontend && npm run build      # production build
 cd frontend && npx eslint .       # clean
 ```
@@ -226,6 +251,9 @@ Implemented:
 - Unhandled errors return a generic message plus an incident id; the stack trace
   is logged server-side, never sent to the browser.
 - Append-only audit log with no update or delete path anywhere in the codebase.
+- WhatsApp webhooks verified by HMAC-SHA256 signature over the raw request
+  body, compared in constant time; unsigned requests are rejected, and a
+  missing app secret fails closed rather than open.
 
 Known gaps, honestly:
 
@@ -267,6 +295,7 @@ in [`docs/pilot-template.md`](docs/pilot-template.md).
 | [`docs/interview-guide.md`](docs/interview-guide.md) | How to explain and defend this project |
 | [`docs/resume-material.md`](docs/resume-material.md) | Bullets that are true vs. blocked on measurement |
 | [`docs/pilot-template.md`](docs/pilot-template.md) | How to run the shadow-mode pilot |
+| [`docs/whatsapp-setup.md`](docs/whatsapp-setup.md) | Connecting the WhatsApp channel |
 | [`docs/deployment.md`](docs/deployment.md) | Taking it to production |
 
 ---

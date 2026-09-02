@@ -95,9 +95,18 @@ _LENGTH_RE = re.compile(
     r"(mtrs?|metres?|meters?|m|feet|ft|mm)\b(?!\s*(?:dia|ø))",
     re.IGNORECASE,
 )
+#: The lookbehind stops a digit that is part of a grade name from being read as
+#: a quantity. Without it, "need EN19 bars" was extracted as "19 bars" and
+#: "EN31 bars 500 kg" as "31 bars" - the grade's own digits became the order
+#: quantity, and the real quantity was ignored. Same failure family as the
+#: EN-9 / diameter bug: a number next to a unit word is not automatically a
+#: measurement of that unit.
 _QUANTITY_RE = re.compile(
-    r"(\d+(?:[.,]\d+)?)\s*"
-    r"\b(mt|tonnes?|tons?|kgs?|kilograms?|kilos?|quintals?|qtl|pcs?|pieces?|nos?|bars?)\b",
+    r"(?<![A-Za-z0-9\-])(\d+(?:[.,]\d+)?)\s*"
+    # No word boundary before the unit: customers write "5000kgs" as often as
+    # "5000 kgs", and requiring one silently missed every unspaced quantity.
+    # The trailing boundary still prevents "3mtr" matching the unit "mt".
+    r"(mt|tonnes?|tons?|kgs?|kilograms?|kilos?|quintals?|qtl|pcs?|pieces?|nos?|bars?)\b",
     re.IGNORECASE,
 )
 _DELIVERY_DAYS_RE = re.compile(r"(?:with?in|delivery\s+in|deliver\s+in)\s+(\d+)\s*days?", re.IGNORECASE)

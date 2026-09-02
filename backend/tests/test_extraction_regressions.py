@@ -99,6 +99,53 @@ class TestDiameterIsNotTheLength:
         assert float(first_item(extractor, text).diameter_mm.value) == diameter
 
 
+class TestGradeDigitIsNotAQuantity:
+    """Found while reading the WhatsApp bot's own replies out loud.
+
+    "need EN19 bars urgently" was acknowledged back to the customer as
+    "Quantity: 19 pcs" - the grade's digits became the order quantity, because
+    a number sitting next to the word "bars" looked like a piece count. On a
+    real enquiry that would have gone to costing as 19 pieces instead of the
+    real tonnage.
+
+    Same failure family as the EN-9 diameter bug: a number adjacent to a unit
+    word is not automatically a measurement of that unit.
+    """
+
+    def test_a_grades_digits_are_not_read_as_a_quantity(self, extractor):
+        item = first_item(extractor, "need EN19 bars urgently please quote")
+        assert item.material_grade.value == "EN19"
+        assert item.quantity.value is None, "the grade's digits became a quantity"
+
+    def test_the_real_quantity_still_wins_over_the_grade(self, extractor):
+        item = first_item(extractor, "EN31 bars 500 kg required")
+        assert item.material_grade.value == "EN31"
+        assert float(item.quantity.value) == 500.0
+        assert item.quantity_unit.value == "kg"
+
+    @pytest.mark.parametrize(
+        "text,quantity,unit",
+        [
+            ("5000kgs EN8 round 28mm", 5000.0, "kgs"),
+            ("EN8 round 28mm, 5MT", 5.0, "mt"),
+            ("SS304 hex 25mm, 200pcs", 200.0, "pcs"),
+        ],
+    )
+    def test_quantities_written_without_a_space_are_read(
+        self, extractor, text, quantity, unit
+    ):
+        """Customers write "5000kgs" as often as "5000 kgs"."""
+        item = first_item(extractor, text)
+        assert float(item.quantity.value) == quantity
+        assert item.quantity_unit.value == unit
+
+    def test_a_length_unit_is_not_mistaken_for_a_quantity(self, extractor):
+        """"3mtr" contains "mt". It is a length, not three tonnes."""
+        item = first_item(extractor, "EN8 28mm dia x 3mtr")
+        assert float(item.length_mm.value) == 3000.0
+        assert item.quantity.value is None
+
+
 class TestNeverInvents:
     """The behaviour that matters more than any accuracy figure."""
 

@@ -28,6 +28,9 @@ import type {
   SearchResult,
   TokenResponse,
   User,
+  WhatsAppContact,
+  WhatsAppConversation,
+  WhatsAppStatus,
 } from "./types";
 
 export const API_BASE =
@@ -302,6 +305,28 @@ export const api = {
       request<void>(`/knowledge/documents/${id}`, { method: "DELETE" }),
     ask: (question: string) =>
       request<KnowledgeAnswer>("/knowledge/ask", { method: "POST", body: { question } }),
+  },
+
+  whatsapp: {
+    status: () => request<WhatsAppStatus>("/whatsapp/status"),
+    contacts: () => request<WhatsAppContact[]>("/whatsapp/contacts"),
+    conversation: (id: number) =>
+      request<WhatsAppConversation>(`/whatsapp/contacts/${id}`),
+    send: (id: number, body: string) =>
+      request<{ id: number }>(`/whatsapp/contacts/${id}/send`, {
+        method: "POST",
+        body: { body },
+      }),
+    linkCustomer: (id: number, customer_id: number | null) =>
+      request<WhatsAppContact>(`/whatsapp/contacts/${id}/customer`, {
+        method: "PATCH",
+        body: { customer_id },
+      }),
+    setBlocked: (id: number, is_blocked: boolean) =>
+      request<WhatsAppContact>(`/whatsapp/contacts/${id}/block`, {
+        method: "PATCH",
+        body: { is_blocked },
+      }),
   },
 
   dashboard: () => request<Dashboard>("/dashboard"),

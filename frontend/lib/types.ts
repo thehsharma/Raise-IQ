@@ -426,3 +426,63 @@ export interface Health {
   environment: string;
   ai_mode: string;
 }
+
+export type MessageDirection = "inbound" | "outbound";
+export type MessageStatus =
+  | "received"
+  | "queued"
+  | "sent"
+  | "delivered"
+  | "read"
+  | "failed";
+export type WhatsAppMessageType =
+  | "text"
+  | "image"
+  | "document"
+  | "audio"
+  | "unsupported";
+
+export interface WhatsAppMessage {
+  id: number;
+  wa_message_id: string | null;
+  direction: MessageDirection;
+  message_type: WhatsAppMessageType;
+  status: MessageStatus;
+  body: string | null;
+  media_mime_type: string | null;
+  rfq_id: number | null;
+  rfq_number: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface WhatsAppContact {
+  id: number;
+  wa_id: string;
+  phone_number: string | null;
+  display_name: string | null;
+  customer_id: number | null;
+  customer_name: string | null;
+  is_blocked: boolean;
+  last_inbound_at: string | null;
+  last_outbound_at: string | null;
+  /** Whether WhatsApp's 24-hour reply window is still open. */
+  can_reply: boolean;
+  message_count: number;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface WhatsAppConversation {
+  contact: WhatsAppContact;
+  messages: WhatsAppMessage[];
+}
+
+export interface WhatsAppStatus {
+  enabled: boolean;
+  mode: string;
+  configured: boolean;
+  webhook_path: string;
+  session_window_hours: number;
+  note: string;
+}

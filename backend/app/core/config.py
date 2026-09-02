@@ -23,6 +23,18 @@ class Environment(str, Enum):
     PRODUCTION = "production"
 
 
+class WhatsAppMode(str, Enum):
+    """Where WhatsApp messages go.
+
+    ``MOCK`` records outbound messages in the database and sends nothing, so
+    the whole conversation flow can be built, demonstrated and tested with no
+    Meta account and no network.
+    """
+
+    MOCK = "mock"
+    LIVE = "live"
+
+
 class AIMode(str, Enum):
     """Where AI extraction results come from.
 
@@ -103,6 +115,32 @@ class Settings(BaseSettings):
     company_email: str = ""
     company_phone: str = ""
 
+    # ---------------------------------------------------------------
+    # WhatsApp Business Cloud API (Module U)
+    #
+    # The OFFICIAL Meta API is the only supported route. Libraries that drive
+    # WhatsApp Web with a browser (whatsapp-web.js, Baileys and similar) are
+    # deliberately not used: they automate a personal account, breach the
+    # WhatsApp Business Terms, and get the company's number banned - which for
+    # a manufacturer is the number customers already have.
+    #
+    # Everything below is optional. With whatsapp_mode left at "mock" the
+    # feature is fully usable offline, with no Meta account at all.
+    # ---------------------------------------------------------------
+    whatsapp_enabled: bool = False
+    whatsapp_mode: WhatsAppMode = WhatsAppMode.MOCK
+    #: Echoed back during Meta's webhook verification handshake.
+    whatsapp_verify_token: str | None = None
+    #: Used to check the X-Hub-Signature-256 header on every inbound webhook.
+    #: Without it, anyone who learns the URL can post fake customer enquiries.
+    whatsapp_app_secret: str | None = None
+    whatsapp_access_token: str | None = None
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_api_version: str = "v21.0"
+    #: WhatsApp only allows free-form replies within 24 hours of the customer's
+    #: last message. Outside it, an approved template is required.
+    whatsapp_session_window_hours: int = 24
+
     # Database
     database_url: str = "sqlite:///./raiseiq.db"
 
@@ -140,6 +178,24 @@ class Settings(BaseSettings):
                 )
             if "*" in self.cors_origins:
                 raise ValueError("CORS origins must not include '*' in production.")
+
+        # An unverified webhook lets anyone who finds the URL inject fake
+        # customer enquiries into the business. Refuse to run that way.
+        if self.whatsapp_enabled and self.whatsapp_mode is WhatsAppMode.LIVE:
+            missing = [
+                name
+                for name, value in (
+                    ("RAISEIQ_WHATSAPP_APP_SECRET", self.whatsapp_app_secret),
+                    ("RAISEIQ_WHATSAPP_ACCESS_TOKEN", self.whatsapp_access_token),
+                    ("RAISEIQ_WHATSAPP_PHONE_NUMBER_ID", self.whatsapp_phone_number_id),
+                    ("RAISEIQ_WHATSAPP_VERIFY_TOKEN", self.whatsapp_verify_token),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError(
+                    "Live WhatsApp mode needs: " + ", ".join(missing)
+                )
         return self
 
     @property
