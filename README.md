@@ -291,6 +291,7 @@ in [`docs/pilot-template.md`](docs/pilot-template.md).
 |---|---|
 | [`QUICKSTART.md`](QUICKSTART.md) | Getting it running, step by step |
 | [`docs/SETUP-ON-A-NEW-LAPTOP.md`](docs/SETUP-ON-A-NEW-LAPTOP.md) | Full setup from a machine with nothing installed |
+| [`docs/RaiseIQ-Setup-Guide.pdf`](docs/RaiseIQ-Setup-Guide.pdf) | The same setup walkthrough as a printable PDF |
 | [`docs/architecture.md`](docs/architecture.md) | The design decisions and why |
 | [`docs/FACTORY_DATA_REQUIRED.md`](docs/FACTORY_DATA_REQUIRED.md) | Every business value still needed |
 | [`docs/interview-guide.md`](docs/interview-guide.md) | How to explain and defend this project |
