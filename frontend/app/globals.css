@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/*
+  RaiseIQ design tokens.
+
+  An industrial SaaS palette: steel blues and slate greys, one accent, and
+  semantic colours that mean the same thing on every screen. Deliberately
+  restrained - this is software people use for eight hours a day, not a
+  landing page.
+*/
+@theme {
+  /* Neutrals - the structural greys */
+  --color-ink-50: #f6f8fa;
+  --color-ink-100: #eef2f6;
+  --color-ink-200: #dde5ed;
+  --color-ink-300: #c3d0dd;
+  --color-ink-400: #93a5b8;
+  --color-ink-500: #6b7f95;
+  --color-ink-600: #4d6076;
+  --color-ink-700: #364a5f;
+  --color-ink-800: #22334a;
+  --color-ink-900: #14243a;
+  --color-ink-950: #0b1727;
+
+  /* Accent - the one colour that means "primary action" */
+  --color-steel-50: #eef6fb;
+  --color-steel-100: #d6eaf5;
+  --color-steel-200: #aed4ea;
+  --color-steel-300: #78b6d9;
+  --color-steel-400: #4593c3;
+  --color-steel-500: #2a76a8;
+  --color-steel-600: #1e5d8a;
+  --color-steel-700: #1a4b6f;
+  --color-steel-800: #17405d;
+  --color-steel-900: #16364e;
+
+  /* Semantic - identical meaning on every screen */
+  --color-good-50: #ecfdf5;
+  --color-good-100: #d1fae5;
+  --color-good-200: #a7f3d0;
+  --color-good-600: #059669;
+  --color-good-700: #047857;
+
+  --color-warn-50: #fffbeb;
+  --color-warn-100: #fef3c7;
+  --color-warn-200: #fde68a;
+  --color-warn-600: #d97706;
+  --color-warn-700: #b45309;
+
+  --color-bad-50: #fef2f2;
+  --color-bad-100: #fee2e2;
+  --color-bad-200: #fecaca;
+  --color-bad-600: #dc2626;
+  --color-bad-700: #b91c1c;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ink-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Reference numbers, quantities and money are read by eye and compared
+   against each other, so they get tabular figures. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A thin, unobtrusive scrollbar for dense data panes. */
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--color-ink-300);
+  border-radius: 4px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
